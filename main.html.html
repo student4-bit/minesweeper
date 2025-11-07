@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minesweeper</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            overflow: hidden;
+        }
+
+        #title-screen, #game-screen, #credits-screen {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.5s ease;
+        }
+
+        #game-screen, #credits-screen {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .title {
+            font-size: 5rem;
+            font-weight: bold;
+            text-shadow: 3px 3px 0 #000;
+            margin-bottom: 2rem;
+            text-align: center;
+        }
+
+        .subtitle {
+            font-size: 1.5rem;
+            margin-bottom: 3rem;
+            text-align: center;
+        }
+
+        .btn {
+            background: #ff5722;
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.5rem;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            margin: 10px;
+        }
+
+        .btn:hover {
+            background: #ff7043;
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(1px);
+        }
+
+        .game-info {
+            display: flex;
+            justify-content: space-between;
+            width: 400px;
+            margin-bottom: 20px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px 20px;
+            border-radius: 10px;
+        }
+
+        .info-item {
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(10, 36px);
+            grid-gap: 2px;
+            background: #888;
+            padding: 10px;
+            border-radius: 5px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .cell {
+            width: 36px;
+            height: 36px;
+            background: #ccc;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 1.2rem;
+            cursor: pointer;
+            user-select: none;
+            border: 2px outset #eee;
+            transition: all 0.2s ease;
+        }
+
+        .cell:hover {
+            background: #ddd;
+        }
+
+        .cell.revealed {
+            background: #e0e0e0;
+            border: 1px solid #bbb;
+        }
+
+        .cell.flagged::before {
+            content: "🚩";
+        }
+
+        .cell.mine::before {
+            content: "💣";
+        }
+
+        .cell.mine.revealed {
+            background: #ff5252;
+        }
+
+        .number-1 { color: #1976d2; }
+        .number-2 { color: #388e3c; }
+        .number-3 { color: #d32f2f; }
+        .number-4 { color: #7b1fa2; }
+        .number-5 { color: #ff8f00; }
+        .number-6 { color: #0097a7; }
+        .number-7 { color: #5d4037; }
+        .number-8 { color: #455a64; }
+
+        .difficulty-buttons {
+            display: flex;
+            gap: 10px;
+            margin: 20px 0;
+        }
+
+        .credits {
+            text-align: center;
+            max-width: 600px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .credits h2 {
+            font-size: 2.5rem;
+            margin-bottom: 30px;
+        }
+
+        .credits-list {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .credit-name {
+            font-size: 1.5rem;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 5px;
+        }
+
+        .message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.8);
+            padding: 30px 50px;
+            border-radius: 10px;
+            text-align: center;
+            font-size: 2rem;
+            z-index: 10;
+            display: none;
+        }
+
+        .message button {
+            margin-top: 20px;
+        }
+
+        @media (max-width: 500px) {
+            .title {
+                font-size: 3rem;
+            }
+            
+            .board {
+                grid-template-columns: repeat(10, 28px);
+            }
+            
+            .cell {
+                width: 28px;
+                height: 28px;
+                font-size: 1rem;
+            }
+            
+            .game-info {
+                width: 300px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Title Screen -->
+    <div id="title-screen">
+        <h1 class="title">MINESWEEPER</h1>
+        <p class="subtitle">Developed by Andrei Rubio</p>
+        <button id="play-btn" class="btn">PLAY</button>
+        <button id="credits-btn" class="btn">CREDITS</button>
+    </div>
+
+    <!-- Game Screen -->
+    <div id="game-screen">
+        <div class="game-info">
+            <div class="info-item">Mines: <span id="mine-count">10</span></div>
+            <div class="info-item">Time: <span id="timer">0</span></div>
+            <div class="info-item">Flags: <span id="flag-count">0</span></div>
+        </div>
+        
+        <div class="difficulty-buttons">
+            <button class="btn" data-difficulty="easy">Easy</button>
+            <button class="btn" data-difficulty="medium">Medium</button>
+            <button class="btn" data-difficulty="hard">Hard</button>
+        </div>
+        
+        <div class="board" id="game-board"></div>
+        
+        <button id="back-btn" class="btn" style="margin-top: 20px;">BACK TO MENU</button>
+    </div>
+
+    <!-- Credits Screen -->
+    <div id="credits-screen">
+        <div class="credits">
+            <h2>CREDITS</h2>
+            <div class="credits-list">
+                <div class="credit-name">Angelo Estobio</div>
+                <div class="credit-name">Axel Impuesto</div>
+                <div class="credit-name">Andrei Site</div>
+                <div class="credit-name">Kenneth Manatad</div>
+                <div class="credit-name">Mark Almendras</div>
+            </div>
+            <button id="back-from-credits" class="btn">BACK TO MENU</button>
+        </div>
+    </div>
+
+    <!-- Game Over Message -->
+    <div id="game-over-message" class="message">
+        <div id="message-text">Game Over!</div>
+        <button id="restart-btn" class="btn">PLAY AGAIN</button>
+    </div>
+
+    <script>
+        // Game state
+        const gameState = {
+            board: [],
+            mineLocations: [],
+            revealedCount: 0,
+            flaggedCount: 0,
+            totalMines: 10,
+            gameOver: false,
+            gameWon: false,
+            timer: 0,
+            timerInterval: null,
+            difficulty: 'easy',
+            rows: 10,
+            cols: 10
+        };
+
+        // DOM elements
+        const titleScreen = document.getElementById('title-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const creditsScreen = document.getElementById('credits-screen');
+        const gameBoard = document.getElementById('game-board');
+        const mineCountEl = document.getElementById('mine-count');
+        const flagCountEl = document.getElementById('flag-count');
+        const timerEl = document.getElementById('timer');
+        const gameOverMessage = document.getElementById('game-over-message');
+        const messageText = document.getElementById('message-text');
+
+        // Event listeners for navigation
+        document.getElementById('play-btn').addEventListener('click', showGameScreen);
+        document.getElementById('credits-btn').addEventListener('click', showCreditsScreen);
+        document.getElementById('back-btn').addEventListener('click', showTitleScreen);
+        document.getElementById('back-from-credits').addEventListener('click', showTitleScreen);
+        document.getElementById('restart-btn').addEventListener('click', restartGame);
+
+        // Difficulty buttons
+        document.querySelectorAll('.difficulty-buttons .btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const difficulty = this.getAttribute('data-difficulty');
+                setDifficulty(difficulty);
+                restartGame();
+            });
+        });
+
+        // Show title screen
+        function showTitleScreen() {
+            titleScreen.style.opacity = 1;
+            titleScreen.style.pointerEvents = 'all';
+            gameScreen.style.opacity = 0;
+            gameScreen.style.pointerEvents = 'none';
+            creditsScreen.style.opacity = 0;
+            creditsScreen.style.pointerEvents = 'none';
+            gameOverMessage.style.display = 'none';
+            stopTimer();
+        }
+
+        // Show game screen
+        function showGameScreen() {
+            titleScreen.style.opacity = 0;
+            titleScreen.style.pointerEvents = 'none';
+            gameScreen.style.opacity = 1;
+            gameScreen.style.pointerEvents = 'all';
+            creditsScreen.style.opacity = 0;
+            creditsScreen.style.pointerEvents = 'none';
+            initializeGame();
+        }
+
+        // Show credits screen
+        function showCreditsScreen() {
+            titleScreen.style.opacity = 0;
+            titleScreen.style.pointerEvents = 'none';
+            gameScreen.style.opacity = 0;
+            gameScreen.style.pointerEvents = 'none';
+            creditsScreen.style.opacity = 1;
+            creditsScreen.style.pointerEvents = 'all';
+        }
+
+        // Set difficulty
+        function setDifficulty(difficulty) {
+            gameState.difficulty = difficulty;
+            
+            switch(difficulty) {
+                case 'easy':
+                    gameState.rows = 10;
+                    gameState.cols = 10;
+                    gameState.totalMines = 10;
+                    break;
+                case 'medium':
+                    gameState.rows = 16;
+                    gameState.cols = 16;
+                    gameState.totalMines = 40;
+                    break;
+                case 'hard':
+                    gameState.rows = 16;
+                    gameState.cols = 30;
+                    gameState.totalMines = 99;
+                    break;
+            }
+            
+            // Update board grid
+            gameBoard.style.gridTemplateColumns = `repeat(${gameState.cols}, ${gameState.cols === 30 ? 28 : 36}px)`;
+        }
+
+        // Initialize game
+        function initializeGame() {
+            gameState.board = [];
+            gameState.mineLocations = [];
+            gameState.revealedCount = 0;
+            gameState.flaggedCount = 0;
+            gameState.gameOver = false;
+            gameState.gameWon = false;
+            gameState.timer = 0;
+            
+            mineCountEl.textContent = gameState.totalMines;
+            flagCountEl.textContent = gameState.flaggedCount;
+            timerEl.textContent = gameState.timer;
+            
+            // Create empty board
+            for (let i = 0; i < gameState.rows; i++) {
+                gameState.board[i] = [];
+                for (let j = 0; j < gameState.cols; j++) {
+                    gameState.board[i][j] = {
+                        isMine: false,
+                        isRevealed: false,
+                        isFlagged: false,
+                        adjacentMines: 0
+                    };
+                }
+            }
+            
+            // Place mines randomly
+            placeMines();
+            
+            // Calculate adjacent mines
+            calculateAdjacentMines();
+            
+            // Render board
+            renderBoard();
+            
+            // Start timer
+            startTimer();
+        }
+
+        // Place mines randomly
+        function placeMines() {
+            let minesPlaced = 0;
+            
+            while (minesPlaced < gameState.totalMines) {
+                const row = Math.floor(Math.random() * gameState.rows);
+                const col = Math.floor(Math.random() * gameState.cols);
+                
+                if (!gameState.board[row][col].isMine) {
+                    gameState.board[row][col].isMine = true;
+                    gameState.mineLocations.push({row, col});
+                    minesPlaced++;
+                }
+            }
+        }
+
+        // Calculate adjacent mines for each cell
+        function calculateAdjacentMines() {
+            for (let i = 0; i < gameState.rows; i++) {
+                for (let j = 0; j < gameState.cols; j++) {
+                    if (!gameState.board[i][j].isMine) {
+                        let count = 0;
+                        
+                        // Check all 8 neighbors
+                        for (let di = -1; di <= 1; di++) {
+                            for (let dj = -1; dj <= 1; dj++) {
+                                const ni = i + di;
+                                const nj = j + dj;
+                                
+                                if (ni >= 0 && ni < gameState.rows && nj >= 0 && nj < gameState.cols) {
+                                    if (gameState.board[ni][nj].isMine) {
+                                        count++;
+                                    }
+                                }
+                            }
+                        }
+                        
+                        gameState.board[i][j].adjacentMines = count;
+                    }
+                }
+            }
+        }
+
+        // Render the game board
+        function renderBoard() {
+            gameBoard.innerHTML = '';
+            
+            for (let i = 0; i < gameState.rows; i++) {
+                for (let j = 0; j < gameState.cols; j++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.dataset.row = i;
+                    cell.dataset.col = j;
+                    
+                    // Add event listeners
+                    cell.addEventListener('click', handleCellClick);
+                    cell.addEventListener('contextmenu', handleRightClick);
+                    
+                    gameBoard.appendChild(cell);
+                }
+            }
+        }
+
+        // Handle left click on a cell
+        function handleCellClick(e) {
+            if (gameState.gameOver) return;
+            
+            const row = parseInt(e.target.dataset.row);
+            const col = parseInt(e.target.dataset.col);
+            const cell = gameState.board[row][col];
+            
+            if (cell.isRevealed || cell.isFlagged) return;
+            
+            if (cell.isMine) {
+                // Game over
+                revealAllMines();
+                cell.isRevealed = true;
+                updateCellDisplay(row, col);
+                gameOver(false);
+                return;
+            }
+            
+            revealCell(row, col);
+            
+            // Check for win condition
+            if (gameState.revealedCount === gameState.rows * gameState.cols - gameState.totalMines) {
+                gameOver(true);
+            }
+        }
+
+        // Handle right click (flag/unflag)
+        function handleRightClick(e) {
+            e.preventDefault();
+            if (gameState.gameOver) return;
+            
+            const row = parseInt(e.target.dataset.row);
+            const col = parseInt(e.target.dataset.col);
+            const cell = gameState.board[row][col];
+            
+            if (cell.isRevealed) return;
+            
+            cell.isFlagged = !cell.isFlagged;
+            gameState.flaggedCount += cell.isFlagged ? 1 : -1;
+            flagCountEl.textContent = gameState.flaggedCount;
+            
+            updateCellDisplay(row, col);
+        }
+
+        // Reveal a cell and its neighbors if appropriate
+        function revealCell(row, col) {
+            const cell = gameState.board[row][col];
+            
+            if (cell.isRevealed || cell.isFlagged) return;
+            
+            cell.isRevealed = true;
+            gameState.revealedCount++;
+            updateCellDisplay(row, col);
+            
+            // If cell has no adjacent mines, reveal neighbors
+            if (cell.adjacentMines === 0) {
+                for (let di = -1; di <= 1; di++) {
+                    for (let dj = -1; dj <= 1; dj++) {
+                        const ni = row + di;
+                        const nj = col + dj;
+                        
+                        if (ni >= 0 && ni < gameState.rows && nj >= 0 && nj < gameState.cols) {
+                            revealCell(ni, nj);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Update the visual representation of a cell
+        function updateCellDisplay(row, col) {
+            const cell = gameState.board[row][col];
+            const cellElement = document.querySelector(`.cell[data-row="${row}"][data-col="${col}"]`);
+            
+            cellElement.classList.remove('flagged', 'mine', 'revealed');
+            
+            if (cell.isFlagged) {
+                cellElement.classList.add('flagged');
+            } else if (cell.isRevealed) {
+                cellElement.classList.add('revealed');
+                
+                if (cell.isMine) {
+                    cellElement.classList.add('mine');
+                } else if (cell.adjacentMines > 0) {
+                    cellElement.textContent = cell.adjacentMines;
+                    cellElement.classList.add(`number-${cell.adjacentMines}`);
+                }
+            }
+        }
+
+        // Reveal all mines (for game over)
+        function revealAllMines() {
+            for (const location of gameState.mineLocations) {
+                const cell = gameState.board[location.row][location.col];
+                if (!cell.isFlagged) {
+                    cell.isRevealed = true;
+                    updateCellDisplay(location.row, location.col);
+                }
+            }
+        }
+
+        // Game over handler
+        function gameOver(isWin) {
+            gameState.gameOver = true;
+            gameState.gameWon = isWin;
+            stopTimer();
+            
+            messageText.textContent = isWin ? 'You Win!' : 'Game Over!';
+            gameOverMessage.style.display = 'block';
+        }
+
+        // Start the game timer
+        function startTimer() {
+            stopTimer();
+            gameState.timerInterval = setInterval(() => {
+                gameState.timer++;
+                timerEl.textContent = gameState.timer;
+            }, 1000);
+        }
+
+        // Stop the game timer
+        function stopTimer() {
+            if (gameState.timerInterval) {
+                clearInterval(gameState.timerInterval);
+                gameState.timerInterval = null;
+            }
+        }
+
+        // Restart the game
+        function restartGame() {
+            gameOverMessage.style.display = 'none';
+            initializeGame();
+        }
+
+        // Initialize with easy difficulty
+        setDifficulty('easy');
+    </script>
+</body>
+</html>
